@@ -1,0 +1,26 @@
+# --- Python 虛擬環境 / 快取 ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- 本機 Claude 設定(含機器絕對路徑,不該上傳) ---
+.claude/settings.local.json
+
+# --- 練習資料:可用 scripts/generate_data.py 重新產生,不入庫 ---
+data/
+
+# --- Spark 執行 / 建置產物 ---
+notebooks/spark-warehouse/
+spark-warehouse/
+metastore_db/
+derby.log
+*.crc
+_SUCCESS
+*.parquet
+
+# --- 作業系統 ---
+.DS_Store

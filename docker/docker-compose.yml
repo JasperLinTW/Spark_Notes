@@ -1,0 +1,58 @@
+# Spark 精通課程 —— 一鍵啟動的學習環境
+#
+# 用法(在 docker/ 目錄下):
+#   docker compose up --build          # 第一次:建置 image 並啟動
+#   docker compose up                  # 之後:直接啟動
+#   docker compose down                # 停止並移除容器
+#
+# 啟動後打開:http://localhost:8888/lab?token=spark
+# Spark UI 會在跑 job 時出現於:http://localhost:4040
+#
+# 專案根目錄以 volume 掛載到容器的 /home/work,所以:
+#   - 你在容器裡對 notebook 的修改、筆記,都會直接寫回你本機的檔案(不會遺失)。
+#   - notebooks/ 內 "../data/..." 的相對路徑照常可用。
+services:
+  spark-notebook:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: spark-notes:4.0
+    container_name: spark_notes
+    ports:
+      # 主機用 18888 對應容器 8888 —— 避開常見的 8888(VSCode/Cursor)與 8899(你既有的 jupyter 容器)佔用。
+      # 若 18888 也被佔用,改成任何空閒 port 即可(左邊是主機 port,右邊 8888 別動)。
+      - "18888:8888"  # JupyterLab → http://localhost:18888/lab?token=spark
+      - "4040:4040"   # Spark UI(第一個 SparkSession)
+      - "4041:4041"   # Spark UI(同時開第二個 session 時)
+    volumes:
+      - ..:/home/work  # 把整個專案掛進去(notebooks/、data/、scripts/ …)
+    working_dir: /home/work
+    # shm 太小時大型 shuffle 可能出問題,拉高一點
+    shm_size: "2gb"
+    environment:
+      - JAVA_HOME=/opt/java/openjdk
+    restart: unless-stopped
+
+  # 選用:Kafka(第 19 課 Structured Streaming + Kafka 練習用)
+  # 只有加上 profile 才會啟動:  docker compose --profile kafka up --build
+  # 在 notebook 內用 bootstrap.servers = "kafka:9092" 連線(容器間網路)。
+  # 從本機其他工具連則用 localhost:29092。
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: spark_notes_kafka
+    profiles: ["kafka"]
+    ports:
+      - "29092:29092"   # 給本機工具連(localhost:29092)
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    restart: unless-stopped
